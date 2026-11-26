@@ -1,0 +1,32 @@
+name: Build Windows exe
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Build victory
+        run: cargo build --profile diag -p victory --features diagnostics
+      - name: Build launcher
+        if: hashFiles('apps/victory-play/Cargo.toml') != ''
+        run: cargo build --profile diag -p victory-play
+      - name: Collect
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item target\diag\victory.exe dist\
+          if (Test-Path target\diag\victory-play.exe) { Copy-Item target\diag\victory-play.exe dist\ }
+          Copy-Item victory.example.toml dist\
+      - uses: actions/upload-artifact@v4
+        with:
+          name: victory-windows
+          path: dist
